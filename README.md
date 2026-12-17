@@ -7,9 +7,9 @@ The library ships as two signed packages in one catalog, split by effect so a co
 | package | effects | roots | bundle id |
 | --- | --- | --- | --- |
 | `binaric-primitives-pure` | none (pure) | 51 | `acf8ce4dc15d243d7ae7738d0fd8ed6906c4648baea90c968c7ef2d18dc384dd` |
-| `binaric-primitives-effectful` | `clock`, `fs`, `crypto`, `sched` | 6 | `9dbe749cfa2e823fa9096810722d1929805d9886a6e35d53cdbd96a63cfc1998` |
+| `binaric-primitives-effectful` | `clock`, `fs`, `crypto`, `sched` | 6 | `2679ed20d4614394c76699558b9f6e6d2f49840bfbe01acb73709220ae787dc4` (seq 2) |
 
-Common fields: license `MIT`, copyright `Copyright (c) 2026 Creative Artistic Technology Camp`, record format `binaric-pkg-record/1`, `seq` 1, hash version 3, author fingerprint `d330227ca04ca3303d74d0ba31b67f207725f0b8c671b6077db85fb6a218e023` (ML-DSA-87). Both bundles are verified with `binaric bundle verify --require-signed`.
+Common fields: license `MIT`, copyright `Copyright (c) 2026 Creative Artistic Technology Camp`, record format `binaric-pkg-record/1`, `seq` 1 for pure and 2 for effectful (the effectful seq 1 record is superseded), hash version 3, author fingerprint `d330227ca04ca3303d74d0ba31b67f207725f0b8c671b6077db85fb6a218e023` (ML-DSA-87). Both bundles are verified with `binaric bundle verify --require-signed`.
 
 ## Install
 
