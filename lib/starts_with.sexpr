@@ -1,7 +1,0 @@
-; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
-; SPDX-License-Identifier: MIT
-; starts_with: Rust str::starts_with. Delegates to @has_prefix (identical semantics).
-; Pure: str str -> bool.
-(program [] ((%s str) (%p str)) -> (bool)
-  (%r (call @has_prefix %s %p))
-  (results %r))

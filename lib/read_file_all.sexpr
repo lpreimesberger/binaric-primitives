@@ -1,15 +1,14 @@
 ; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
 ; SPDX-License-Identifier: MIT
 ; read_file_all: open path under (cap fs_root), read to EOF in 4096-byte chunks,
-; and close the file cap.
+; and close the file with fs_close/2 (total close: the cap is released on every
+; path, so no (cap file) appears in the result).
 ; Returns (cap fs_root) + result sum:
 ;   tag 0 = (bytes)                 full file contents
-;   tag 1 = (errno)                 open/read/close error
-;   tag 2 = ((cap file) i64)        fs_close failed; the still-live file cap is
-;                                   returned so the caller can retry/destroy it
-;                                   (linearity cannot drop a failed-close cap).
+;   tag 1 = (errno)                 open, read, or close error. A read error wins;
+;                                   otherwise the close errno is reported.
 ; Pure effect: fs. Path is UTF-8 str; file content is bytes.
-(program [fs] ((%root (cap fs_root)) (%path str)) -> ((cap fs_root) (sum (bytes) (i64) ((cap file) i64)))
+(program [fs] ((%root (cap fs_root)) (%path str)) -> ((cap fs_root) (sum (bytes) (i64)))
   (%zero (const i64 0))
   (%flags (const i64 1))
   (%chunk_size (const i64 4096))
@@ -40,21 +39,16 @@
                 (then (results %err))
                 (else (results %rerr))))
             (results %cont_b %file2 %acc_next %err_next)))
-        (%closed (bedrock fs_close %file_f))
-        ((%r_arm %sum_arm)
-          (match %closed
-            (arm 0 ()
-              (%err_zero (prim eq %err_f %zero))
-              (%sum_done
-                (if %err_zero
-                  (then (%ok_s (inject (sum (bytes) (i64) ((cap file) i64)) 0 %acc_f)) (results %ok_s))
-                  (else (%e_s (inject (sum (bytes) (i64) ((cap file) i64)) 1 %err_f)) (results %e_s))))
-              (results %r2 %sum_done))
-            (arm 1 (%file2 %cerr)
-              (%leak (inject (sum (bytes) (i64) ((cap file) i64)) 2 %file2 %cerr))
-              (results %r2 %leak))))
-        (results %r_arm %sum_arm))
+        ((%cok %cerr) (bedrock fs_close/2 %file_f))
+        (%read_ok (prim eq %err_f %zero))
+        (%all_ok (prim and %read_ok %cok))
+        (%errno (select %read_ok %cerr %err_f))
+        (%sum_done
+          (if %all_ok
+            (then (%ok_s (inject (sum (bytes) (i64)) 0 %acc_f)) (results %ok_s))
+            (else (%e_s (inject (sum (bytes) (i64)) 1 %errno)) (results %e_s))))
+        (results %r2 %sum_done))
       (arm 1 (%err)
-        (%e_s (inject (sum (bytes) (i64) ((cap file) i64)) 1 %err))
+        (%e_s (inject (sum (bytes) (i64)) 1 %err))
         (results %r2 %e_s))))
   (results %r_final %result))

@@ -2,14 +2,13 @@
 ; SPDX-License-Identifier: MIT
 ; write_file_all: create/truncate path under (cap fs_root), write all bytes in a
 ; partial-write-aware theta loop, sync is left to the host/os, then close the
-; file cap.
+; file with fs_close/2 (total close: the cap is released on every path).
 ; Returns (cap fs_root) + result sum:
 ;   tag 0 = ()                      success
-;   tag 1 = (errno)                 open/write error
-;   tag 2 = ((cap file) i64)        fs_close failed; the still-live file cap is
-;                                   returned so the caller can retry/destroy it.
+;   tag 1 = (errno)                 open, write, or close error. A write error
+;                                   wins; otherwise the close errno is reported.
 ; Pure effect: fs. Path is UTF-8 str; content is bytes.
-(program [fs] ((%root (cap fs_root)) (%path str) (%data bytes)) -> ((cap fs_root) (sum () (i64) ((cap file) i64)))
+(program [fs] ((%root (cap fs_root)) (%path str) (%data bytes)) -> ((cap fs_root) (sum () (i64)))
   (%zero (const i64 0))
   (%flags (const i64 14))
   (%empty (const bytes #x""))
@@ -45,21 +44,16 @@
             (%err_zero (prim eq %err_next %zero_t))
             (%cont (prim and %cont_lt %err_zero))
             (results %cont %file2 %off_next %err_next)))
-        (%closed (bedrock fs_close %file_f))
-        ((%r_arm %sum_arm)
-          (match %closed
-            (arm 0 ()
-              (%err_zero (prim eq %err_f %zero))
-              (%sum_done
-                (if %err_zero
-                  (then (%ok_s (inject (sum () (i64) ((cap file) i64)) 0)) (results %ok_s))
-                  (else (%e_s (inject (sum () (i64) ((cap file) i64)) 1 %err_f)) (results %e_s))))
-              (results %r2 %sum_done))
-            (arm 1 (%file2 %cerr)
-              (%leak (inject (sum () (i64) ((cap file) i64)) 2 %file2 %cerr))
-              (results %r2 %leak))))
-        (results %r_arm %sum_arm))
+        ((%cok %cerr) (bedrock fs_close/2 %file_f))
+        (%write_ok (prim eq %err_f %zero))
+        (%all_ok (prim and %write_ok %cok))
+        (%errno (select %write_ok %cerr %err_f))
+        (%sum_done
+          (if %all_ok
+            (then (%ok_s (inject (sum () (i64)) 0)) (results %ok_s))
+            (else (%e_s (inject (sum () (i64)) 1 %errno)) (results %e_s))))
+        (results %r2 %sum_done))
       (arm 1 (%err)
-        (%e_s (inject (sum () (i64) ((cap file) i64)) 1 %err))
+        (%e_s (inject (sum () (i64)) 1 %err))
         (results %r2 %e_s))))
   (results %r_final %result))

@@ -1,8 +1,0 @@
-; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
-; SPDX-License-Identifier: MIT
-; to_ascii_lower: Rust str::to_ascii_lowercase — ASCII-only case folding;
-; non-ASCII bytes pass through. Delegates to @to_lower_ascii.
-; Pure: str -> str.
-(program [] ((%s str)) -> (str)
-  (%r (call @to_lower_ascii %s))
-  (results %r))

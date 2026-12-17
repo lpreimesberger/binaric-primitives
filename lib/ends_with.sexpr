@@ -1,7 +1,0 @@
-; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
-; SPDX-License-Identifier: MIT
-; ends_with: Rust str::ends_with. Delegates to @has_suffix (identical semantics).
-; Pure: str str -> bool.
-(program [] ((%s str) (%p str)) -> (bool)
-  (%r (call @has_suffix %s %p))
-  (results %r))
