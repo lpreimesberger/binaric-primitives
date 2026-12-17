@@ -1,0 +1,39 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; varint_encode: unsigned LEB128 of the 64-bit pattern of v (1..10 bytes).
+; 0 -> 0x00; negative v encodes its two's-complement u64 bit pattern.
+; Uses clz/div_s to compute byte length, then writes into a buf.
+; Pure: i64 -> bytes.
+(program [] ((%v i64)) -> (bytes)
+  (%zero (const i64 0))
+  (%one (const i64 1))
+  (%sixty_four (const i64 64))
+  (%six (const i64 6))
+  (%seven (const i64 7))
+  (%lz (prim clz %v))
+  (%bits (prim sub %sixty_four %lz))
+  (%padded (prim add %bits %six))
+  ((%d_ok %q) (prim div_s %padded %seven))
+  (%q_gt_one (prim lt %one %q))
+  (%len (if %q_gt_one (then (results %q)) (else (results %one))))
+  ((%bok %buf) (prim buf_new %len %zero))
+  ((%i_f %r_f %buf_f %len_f)
+    (theta ((%i i64 %zero) (%r i64 %v) (%buf buf %buf) (%len i64 %len))
+      (%k0 (const i64 0))
+      (%k1 (const i64 1))
+      (%k7 (const i64 7))
+      (%k127 (const i64 127))
+      (%k128 (const i64 128))
+      (%low (prim bitand %r %k127))
+      (%i_next (prim add %i %k1))
+      (%has_more (prim lt %i_next %len))
+      (%byte
+        (if %has_more
+          (then (%hi (prim add %low %k128)) (results %hi))
+          (else (results %low))))
+      ((%buf2 %wok) (prim buf_set %buf %i %byte))
+      (%r_next (prim shr_u %r %k7))
+      (%cont (prim lt %i_next %len))
+      (results %cont %i_next %r_next %buf2 %len)))
+  (%frozen (prim buf_freeze %buf_f))
+  (results %frozen))

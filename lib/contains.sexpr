@@ -1,0 +1,11 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; contains: whether needle occurs in haystack. Rust str::contains semantics:
+; empty needle -> true. Composes @index (miss = -1).
+; Pure: str str -> bool.
+(program [] ((%s str) (%p str)) -> (bool)
+  (%zero (const i64 0))
+  (%idx (call @index %s %p))
+  (%idx_neg (prim lt %idx %zero))
+  (%res (prim not %idx_neg))
+  (results %res))

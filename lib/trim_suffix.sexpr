@@ -1,0 +1,21 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; trim_suffix: Rust str::strip_suffix — drop p from the end of s if s ends with p,
+; else s unchanged. Composes @has_suffix; the drop is bytes_slice(0, len_s - len_p).
+; Pure: str str -> str.
+(program [] ((%s str) (%p str)) -> (str)
+  (%zero (const i64 0))
+  (%sb (prim str_as_bytes %s))
+  (%pb (prim str_as_bytes %p))
+  (%len_s (prim bytes_len %sb))
+  (%len_p (prim bytes_len %pb))
+  (%hs (call @has_suffix %s %p))
+  ((%res)
+    (if %hs
+      (then
+        (%count (prim sub %len_s %len_p))
+        ((%sl_ok %head_b) (prim bytes_slice %sb %zero %count))
+        ((%ok %head) (prim str_from_bytes %head_b))
+        (results %head))
+      (else (results %s))))
+  (results %res))

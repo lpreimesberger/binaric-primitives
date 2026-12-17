@@ -1,0 +1,64 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; i64_to_hex: two's-complement hex of an i64 — lowercase, no prefix, Rust
+; format!("{:x}") style: leading zeros trimmed, zero -> "0". -1 ->
+; "ffffffffffffffff", MIN -> "8000000000000000", MAX -> "7fffffffffffffff".
+; Negative values are rendered as their two's-complement bit pattern (shr_u
+; extracts raw nibbles), matching Rust's {:x} for signed integers.
+; Pure: i64 -> str.
+(program [] ((%v i64)) -> (str)
+  (%zero (const i64 0))
+  (%one (const i64 1))
+  (%four (const i64 4))
+  (%fifteen (const i64 15))
+  (%sixteen (const i64 16))
+  (%ten (const i64 10))
+  (%forty_eight (const i64 48))
+  (%eighty_seven (const i64 87))
+  ((%bok %buf) (prim buf_new %sixteen %zero))
+  ((%v_f %i_f %b_f %w_f)
+    (theta ((%v i64 %v) (%i i64 %zero) (%b buf %buf) (%w i64 %zero))
+      ; theta body is scope-isolated: rebind every constant locally
+      (%zero_t (const i64 0))
+      (%one_t (const i64 1))
+      (%four_t (const i64 4))
+      (%fifteen_t (const i64 15))
+      (%sixteen_t (const i64 16))
+      (%ten_t (const i64 10))
+      (%forty_eight_t (const i64 48))
+      (%eighty_seven_t (const i64 87))
+      ; nibble at position i (MSB-first): shift = (15 - i) * 4
+      (%shift_i (prim sub %fifteen_t %i))
+      (%shift (prim mul %shift_i %four_t))
+      (%nib (prim shr_u %v %shift))
+      (%d (prim bitand %nib %fifteen_t))
+      ; char: '0' + d if d < 10 else 'a' + (d - 10) == 87 + d
+      (%d_lt_ten (prim lt %d %ten_t))
+      (%is_lower (prim not %d_lt_ten))
+      ((%ch)
+        (if %is_lower
+          (then (%c (prim add %eighty_seven_t %d)) (results %c))
+          (else (%c2 (prim add %forty_eight_t %d)) (results %c2))))
+      ; write only once started (w > 0) or the nibble is nonzero: trims leading
+      ; zeros; w tracks the contiguous write count, so the frozen buf tail is
+      ; sliced away afterwards.
+      (%w_pos (prim lt %zero_t %w))
+      (%nib_nz (prim lt %zero_t %d))
+      (%write_cond (prim or %w_pos %nib_nz))
+      ((%bnext %wok) (prim buf_set %b %w %ch))
+      (%w_p1 (prim add %w %one_t))
+      (%w_next (if %write_cond (then (results %w_p1)) (else (results %w))))
+      (%i_p1 (prim add %i %one_t))
+      (%cont (prim lt %i_p1 %sixteen_t))
+      (results %cont %v %i_p1 %bnext %w_next)))
+  ; trim: keep exactly w_f digits; zero -> "0"
+  (%frozen (prim buf_freeze %b_f))
+  (%w_zero (prim eq %w_f %zero))
+  ((%out)
+    (if %w_zero
+      (then (%s_zero (const str "0")) (results %s_zero))
+      (else
+        ((%sl_ok %trimmed) (prim bytes_slice %frozen %zero %w_f))
+        ((%str_ok %out_str) (prim str_from_bytes %trimmed))
+        (results %out_str))))
+  (results %out))

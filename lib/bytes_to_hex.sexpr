@@ -1,0 +1,37 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; bytes_to_hex: lowercase hex encoding of a byte string (2 chars per byte).
+; Empty bytes -> "". buf_new caps output at 65535 bytes, so input must be <= 32767
+; bytes (crypto digests/tags are 32/64 bytes).
+; Pure: bytes -> str.
+(program [] ((%data bytes)) -> (str)
+  (%zero (const i64 0))
+  (%one (const i64 1))
+  (%two (const i64 2))
+  (%len (prim bytes_len %data))
+  (%cap (prim mul %len %two))
+  ((%bok %buf) (prim buf_new %cap %zero))
+  ((%i_f %buf_f %data_f %len_f)
+    (theta ((%i i64 %zero) (%buf buf %buf) (%data bytes %data) (%len i64 %len))
+      (%k0 (const i64 0))
+      (%k1 (const i64 1))
+      (%k2 (const i64 2))
+      (%k4 (const i64 4))
+      (%k15 (const i64 15))
+      (%hex (const bytes #x"30313233343536373839616263646566"))
+      ((%b_ok %by) (prim bytes_at %data %i))
+      (%sh (prim shr_u %by %k4))
+      (%hi (prim bitand %sh %k15))
+      (%lo (prim bitand %by %k15))
+      ((%ho %hch) (prim bytes_at %hex %hi))
+      ((%lo_ok %lch) (prim bytes_at %hex %lo))
+      (%off0 (prim mul %i %k2))
+      (%off1 (prim add %off0 %k1))
+      ((%buf1 %w0) (prim buf_set %buf %off0 %hch))
+      ((%buf2 %w1) (prim buf_set %buf1 %off1 %lch))
+      (%next (prim add %i %k1))
+      (%cont (prim lt %next %len))
+      (results %cont %next %buf2 %data %len)))
+  (%frozen (prim buf_freeze %buf_f))
+  ((%sok %out) (prim str_from_bytes %frozen))
+  (results %out))

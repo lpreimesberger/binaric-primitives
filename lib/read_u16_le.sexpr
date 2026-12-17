@@ -1,0 +1,27 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; read_u16_le: read little-endian u16 from bytes at byte offset off.
+; Returns (ok, value); ok=false, value=0 when out of range.
+; Pure: bytes i64 -> (bool i64).
+(program [] ((%b bytes) (%off i64)) -> (bool i64)
+  (%zero (const i64 0))
+  (%one (const i64 1))
+  (%two (const i64 2))
+  (%eight (const i64 8))
+  (%len (prim bytes_len %b))
+  (%off_neg (prim lt %off %zero))
+  (%end (prim add %off %two))
+  (%too_long (prim lt_u %len %end))
+  (%too_long_n (prim not %too_long))
+  (%off_ok (prim not %off_neg))
+  (%ok (prim and %off_ok %too_long_n))
+  ((%a0 %v0) (prim bytes_at %b %off))
+  (%off1 (prim add %off %one))
+  ((%a1 %v1) (prim bytes_at %b %off1))
+  (%hi (prim shl %v1 %eight))
+  (%val (prim bitor %v0 %hi))
+  ((%res)
+    (if %ok
+      (then (results %val))
+      (else (results %zero))))
+  (results %ok %res))

@@ -1,0 +1,26 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; to_lower_ascii: ASCII-only case fold (A-Z -> a-z); every other byte passes through
+; unchanged (non-ASCII UTF-8 included — this is not Unicode lowercasing). Built with a
+; 256-byte lookup table indexed by byte value (same idiom as @trim_start's 33-byte
+; whitespace table): the table holds the folded byte for every possible byte, so no
+; branch selection is needed. Output accumulates in a buf (buf_new/buf_set/buf_freeze);
+; buf_new caps length at 65535.
+; Pure: str -> str.
+(program [] ((%s str)) -> (str)
+  (%zero (const i64 0))
+  (%b (prim str_as_bytes %s))
+  (%blen (prim bytes_len %b))
+  ((%bok %buf) (prim buf_new %blen %zero))
+  ((%ret_i %ret_b %ret_buf)
+    (theta ((%i i64 %zero) (%b bytes %b) (%buf buf %buf))
+      (%one_t (const i64 1))
+      (%tbl (const bytes #x"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f406162636465666768696a6b6c6d6e6f707172737475767778797a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"))
+      ((%s_ok %c) (prim bytes_at %b %i))
+      ((%t_ok %folded) (prim bytes_at %tbl %c))
+      ((%buf3 %s_ok2) (prim buf_set %buf %i %folded))
+      (%next (prim add %i %one_t))
+      (results %s_ok %next %b %buf3)))
+  (%frozen (prim buf_freeze %ret_buf))
+  ((%ok %out) (prim str_from_bytes %frozen))
+  (results %out))

@@ -1,0 +1,20 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; has_suffix: whether s ends with p. Rust str::ends_with semantics at byte level;
+; empty needle -> true. Same slice-and-compare shape as @has_prefix, from the tail:
+; slice(b, len_s - len_p, len_p) is only well-formed when len_p <= len_s, which the
+; length check gates.
+; Pure: str str -> bool.
+(program [] ((%s str) (%p str)) -> (bool)
+  (%zero (const i64 0))
+  (%sb (prim str_as_bytes %s))
+  (%pb (prim str_as_bytes %p))
+  (%len_s (prim bytes_len %sb))
+  (%len_p (prim bytes_len %pb))
+  (%len_s_lt (prim lt %len_s %len_p))
+  (%within (prim not %len_s_lt))
+  (%start (prim sub %len_s %len_p))
+  ((%sl_ok %suf) (prim bytes_slice %sb %start %len_p))
+  (%suf_eq (prim bytes_eq %suf %pb))
+  (%res (prim and %within %suf_eq))
+  (results %res))

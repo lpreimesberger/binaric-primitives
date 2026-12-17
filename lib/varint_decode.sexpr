@@ -1,0 +1,68 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; varint_decode: decode unsigned LEB128 at byte offset off.
+; Returns (sum (i64 i64) (i64)):
+;   tag 0 = (value, next_offset) on success (value is the 64-bit pattern as i64);
+;   tag 1 = errno: 1 = truncated / out of range, 2 = overflow (>64 bits / >10 bytes).
+; Pure: bytes i64 -> (sum (i64 i64) (i64)).
+(program [] ((%b bytes) (%off i64)) -> ((sum (i64 i64) (i64)))
+  (%zero (const i64 0))
+  (%one (const i64 1))
+  (%two (const i64 2))
+  ((%pos_f %shift_f %acc_f %status_f %b_f)
+    (theta ((%pos i64 %off) (%shift i64 %zero) (%acc i64 %zero)
+            (%status i64 %zero) (%b bytes %b))
+      (%k0 (const i64 0))
+      (%k1 (const i64 1))
+      (%k2 (const i64 2))
+      (%k3 (const i64 3))
+      (%k7 (const i64 7))
+      (%k63 (const i64 63))
+      (%k127 (const i64 127))
+      (%k128 (const i64 128))
+      ((%byte_ok %bv) (prim bytes_at %b %pos))
+      (%low (prim bitand %bv %k127))
+      (%cont_raw (prim bitand %bv %k128))
+      (%cont_eq0 (prim eq %cont_raw %k0))
+      (%is_cont (prim not %cont_eq0))
+      (%shift_eq63 (prim eq %shift %k63))
+      (%low_gt1 (prim lt %k1 %low))
+      (%bad63 (prim or %low_gt1 %is_cont))
+      (%overflow (prim and %shift_eq63 %bad63))
+      (%cont_status
+        (if %is_cont
+          (then (results %k0))
+          (else (results %k1))))
+      (%ok_status
+        (if %overflow
+          (then (results %k3))
+          (else (results %cont_status))))
+      (%read_status
+        (if %byte_ok
+          (then (results %ok_status))
+          (else (results %k2))))
+      (%overflow_n (prim not %overflow))
+      (%advance (prim and %byte_ok %overflow_n))
+      (%shifted (prim shl %low %shift))
+      (%acc_cand (prim bitor %acc %shifted))
+      (%pos_p1 (prim add %pos %k1))
+      (%shift_p7 (prim add %shift %k7))
+      (%pos_next (if %advance (then (results %pos_p1)) (else (results %pos))))
+      (%shift_next (if %advance (then (results %shift_p7)) (else (results %shift))))
+      (%acc_next (if %advance (then (results %acc_cand)) (else (results %acc))))
+      (%cont (prim eq %read_status %k0))
+      (results %cont %pos_next %shift_next %acc_next %read_status %b)))
+  (%st_success (prim eq %status_f %one))
+  (%st_trunc (prim eq %status_f %two))
+  (%ok_res (inject (sum (i64 i64) (i64)) 0 %acc_f %pos_f))
+  (%err_trunc (inject (sum (i64 i64) (i64)) 1 %one))
+  (%err_over (inject (sum (i64 i64) (i64)) 1 %two))
+  (%err_res
+    (if %st_trunc
+      (then (results %err_trunc))
+      (else (results %err_over))))
+  (%final
+    (if %st_success
+      (then (results %ok_res))
+      (else (results %err_res))))
+  (results %final))

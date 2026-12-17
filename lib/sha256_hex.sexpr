@@ -1,0 +1,9 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; sha256_hex: SHA-256 digest of msg rendered as 64 lowercase hex characters.
+; Pure effect: crypto (no capability). Uses @bytes_to_hex.
+; Pure: bytes -> str.
+(program [crypto] ((%msg bytes)) -> (str)
+  (%digest (bedrock sha256 %msg))
+  (%hex (call @bytes_to_hex %digest))
+  (results %hex))

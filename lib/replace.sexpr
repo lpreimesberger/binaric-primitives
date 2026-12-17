@@ -1,0 +1,8 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; replace: Rust str::replace — all non-overlapping occurrences. Delegates to
+; @replace_all (buf-backed). Empty needle inserts `to` at every boundary.
+; Pure: str str str -> str.
+(program [] ((%s str) (%from str) (%to str)) -> (str)
+  (%r (call @replace_all %s %from %to))
+  (results %r))

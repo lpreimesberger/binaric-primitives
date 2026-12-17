@@ -1,0 +1,18 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; clamp_i64: clamp(x, lo, hi) = if x < lo then lo else if x > hi then hi else x.
+; Rust's i64::clamp panics when lo > hi; here lo > hi yields lo when x < lo,
+; hi when x > hi, else x — no panic, no trap. Pure: i64 i64 i64 -> i64.
+(program [] ((%x i64) (%lo i64) (%hi i64)) -> (i64)
+  (%x_lt_lo (prim lt %x %lo))
+  (%x_gt_hi (prim lt %hi %x))
+  ((%r)
+    (if %x_lt_lo
+      (then (results %lo))
+      (else
+        ((%r2)
+          (if %x_gt_hi
+            (then (results %hi))
+            (else (results %x))))
+        (results %r2))))
+  (results %r))

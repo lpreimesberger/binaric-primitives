@@ -1,0 +1,18 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; hmac_verify_hex: constant-time verify of a hex-encoded HMAC-SHA-256 tag.
+; Accepts uppercase/lowercase hex; invalid hex fails closed (false) while still
+; returning the preserved key cap.
+; Returns (cap key:hmac_sha256) bool.
+; Effect: crypto.
+(program [crypto] ((%key (cap key:hmac_sha256)) (%msg bytes) (%sig_hex str)) -> ((cap key:hmac_sha256) bool)
+  (%false (const bool false))
+  ((%hok %sigb) (call @hex_to_bytes %sig_hex))
+  ((%key2 %res)
+    (if %hok
+      (then
+        ((%keyv %ok) (bedrock hmac_sha256_verify %key %msg %sigb))
+        (results %keyv %ok))
+      (else
+        (results %key %false))))
+  (results %key2 %res))

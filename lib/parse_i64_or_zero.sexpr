@@ -1,0 +1,14 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; parse_i64_or_zero: parse_i64 consumed via match. Tag 0 (success) yields the
+; value; tag 1 (invalid syntax / overflow) yields 0. Pure: str -> i64.
+(program [] ((%s str)) -> (i64)
+  (%p (call @parse_i64 %s))
+  (%zero (const i64 0))
+  ((%r)
+    (match %p
+      (arm 0 (%v)
+        (results %v))
+      (arm 1 (%err)
+        (results %zero))))
+  (results %r))

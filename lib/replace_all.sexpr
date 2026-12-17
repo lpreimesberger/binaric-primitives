@@ -1,0 +1,101 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; replace_all: Rust str::replace — replace every non-overlapping occurrence of `from`
+; with `to`. Empty `from` inserts `to` at every character boundary, matching
+; Python/Rust ("abc".replace("", "x") == "xaxbxcx"). Output is built in a mutable buf
+; (buf_new / buf_write / buf_freeze); capacity bound len_s + count*len_t, where count
+; comes from @count (same non-overlap semantics as the replacement scan). The main
+; path walks occurrences with @index over shrinking byte slices; every slice starts at
+; a character boundary, so str_from_bytes on it cannot fail. Inputs must keep
+; len_s + count*len_t <= 65535 (buf_new's cap).
+; Pure: str str str -> str.
+(program [] ((%s str) (%from str) (%to str)) -> (str)
+  (%zero (const i64 0))
+  (%one (const i64 1))
+  (%b (prim str_as_bytes %s))
+  (%fb (prim str_as_bytes %from))
+  (%tb (prim str_as_bytes %to))
+  (%len_s (prim bytes_len %b))
+  (%len_f (prim bytes_len %fb))
+  (%len_t (prim bytes_len %tb))
+  (%cnt (call @count %s %from))
+  (%prod (prim mul %cnt %len_t))
+  (%prod_f (prim mul %cnt %len_f))
+  (%cap1 (prim add %len_s %prod))
+  (%cap (prim sub %cap1 %prod_f)) ; exact result len: len_s - count*len_f + count*len_t
+  (%f_empty (prim eq %len_f %zero))
+  ((%res)
+    (if %f_empty
+      (then
+        ; empty needle: len_s + 1 boundaries. Boundary k writes `to` at k*(len_t+1)
+        ; and s[k] at k*(len_t+1)+len_t when k < len_s. The OOB slice for k >= len_s
+        ; is empty bytes, and buf_write of empty bytes is a no-op, so one loop shape
+        ; covers both writes. NOTE: the buf is created inside this branch — a linear
+        ; value captured by an if is not considered consumed when it only feeds a
+        ; theta state init.
+        ((%bok %buf_e) (prim buf_new %cap %zero))
+        ((%k_f %b2 %tb2 %len_s2 %buf2)
+          (theta ((%k i64 %zero) (%b bytes %b) (%tb bytes %tb) (%len_s i64 %len_s) (%buf buf %buf_e))
+            (%one_t (const i64 1))
+            (%len_t_t (prim bytes_len %tb))
+            (%stride (prim add %len_t_t %one_t))
+            (%off (prim mul %k %stride))
+            ((%buf1 %w1) (prim buf_write %buf %off %tb))
+            ((%sl_ok %one_b) (prim bytes_slice %b %k %one_t))
+            (%write_off (prim add %off %len_t_t))
+            ((%buf2 %w2) (prim buf_write %buf1 %write_off %one_b))
+            (%next (prim add %k %one_t))
+            (%len_s_p1 (prim add %len_s %one_t))
+            (%cont (prim lt %next %len_s_p1))
+            (results %cont %next %b %tb %len_s %buf2)))
+        (%frozen (prim buf_freeze %buf2))
+        ((%ok %out) (prim str_from_bytes %frozen))
+        (results %out))
+      (else
+        ; main path: state (start, w, n, len_s, b, from, tb, buf). Each iteration
+        ; searches s[start..] with @index; on a hit it copies the skipped head into
+        ; the buf, writes `to`, and advances start past the occurrence. q = -1 ends
+        ; the scan (cont = not (q < 0)).
+        ((%bok %buf_m) (prim buf_new %cap %zero))
+        ((%start_f %w_f %n_f %len_s2 %b2 %from2 %tb2 %buf2)
+          (theta ((%start i64 %zero) (%w i64 %zero) (%n i64 %zero)
+                  (%len_s i64 %len_s) (%b bytes %b) (%from str %from)
+                  (%tb bytes %tb) (%buf buf %buf_m))
+            (%one_t (const i64 1))
+            (%zero_t (const i64 0))
+            (%count_arg (prim sub %len_s %start))
+            ((%sl_ok %sub) (prim bytes_slice %b %start %count_arg))
+            ((%sf_ok %sub_str) (prim str_from_bytes %sub))
+            (%q (call @index %sub_str %from))
+            (%q_neg (prim lt %q %zero_t))
+            (%cont (prim not %q_neg))
+            (%from_b_t (prim str_as_bytes %from))
+            (%len_f_t (prim bytes_len %from_b_t))
+            (%len_t_t (prim bytes_len %tb))
+            ((%nstart %nw %nn %nbuf)
+              (if %cont
+                (then
+                  ((%h_ok %head) (prim bytes_slice %b %start %q))
+                  ((%buf1 %w1) (prim buf_write %buf %w %head))
+                  (%wq (prim add %w %q))
+                  ((%buf2 %w2) (prim buf_write %buf1 %wq %tb))
+                  (%wn (prim add %wq %len_t_t))
+                  (%st1 (prim add %start %q))
+                  (%st2 (prim add %st1 %len_f_t))
+                  (%n1 (prim add %n %one_t))
+                  (results %st2 %wn %n1 %buf2))
+                (else (results %start %w %n %buf))))
+            (results %cont %nstart %nw %nn %len_s %b %from %tb %nbuf)))
+        (%tail_len (prim sub %len_s %start_f))
+        ((%tail_ok %tail) (prim bytes_slice %b2 %start_f %tail_len))
+        ((%buf3 %w3) (prim buf_write %buf2 %w_f %tail))
+        (%frozen (prim buf_freeze %buf3))
+        (%n_zero (prim eq %n_f %zero))
+        ((%res2)
+          (if %n_zero
+            (then (results %s))
+            (else
+              ((%ok %out) (prim str_from_bytes %frozen))
+              (results %out))))
+        (results %res2))))
+  (results %res))

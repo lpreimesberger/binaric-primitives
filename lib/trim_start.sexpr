@@ -1,0 +1,30 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; trim_start: drop leading ASCII whitespace from a string (Rust str::trim_start, byte-level).
+; Whitespace set: TAB(09) LF(0a) VT(0b) FF(0c) CR(0d) SPACE(20). Membership is a
+; 33-byte lookup table indexed by byte value: 1 at the whitespace codes, 0 elsewhere.
+; A byte_at past the table end reports out-of-range, so any value > 32 is "not ws".
+; Pure: str -> str.
+(program [] ((%s str)) -> (str)
+  (%b (prim str_as_bytes %s))
+  (%zero (const i64 0))
+  (%one (const i64 1))
+  ((%ret %sb_out)
+    (theta ((%li i64 %zero) (%sb bytes %b))
+      (%one_t (const i64 1))
+      (%tbl (const bytes #x"000000000000000000010101010101000000000000000000000000000000000001"))
+      ((%s_ok %v) (prim bytes_at %sb %li))
+      ((%t_ok %t) (prim bytes_at %tbl %v))
+      (%t_is (prim eq %t %one_t))
+      (%t_ws (prim and %t_ok %t_is))
+      (%is_ws (prim and %s_ok %t_ws))
+      (%next (prim add %li %one_t))
+      (results %is_ws %next %sb)))
+  ; theta returns the next-state of the final iteration: ret = L + 1, so L = ret - 1.
+  (%L (prim sub %ret %one))
+  (%len (prim bytes_len %b))
+  ; bytes_slice takes (start, count): slice(b, L, len - L) is valid for every L <= len.
+  (%count (prim sub %len %L))
+  ((%sl_ok %out) (prim bytes_slice %b %L %count))
+  ((%str_ok %out_str) (prim str_from_bytes %out))
+  (results %out_str))

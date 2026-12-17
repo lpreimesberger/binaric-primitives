@@ -1,0 +1,48 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; index: byte index of the first occurrence of needle in haystack; -1 on miss.
+; Rust str::find semantics at byte level. Empty needle -> 0 (Rust: "".find("") == Some(0)).
+; Naive scan in one theta. State (i, j, fb, lp, sb, pb): i = scan position, j = match
+; progress, fb = found flag. On a byte mismatch at (i, j) the candidate restarts at
+; i - j + 1 (i' = i - j + 1, j' = 0) — that restart is what makes backtracking
+; patterns work (haystack "aab", needle "ab" -> 1). OOB reads end the scan:
+; cont = and(not fb, s_ok), and s_ok is false exactly when i >= len(haystack).
+; Pure: str str -> i64.
+(program [] ((%s str) (%p str)) -> (i64)
+  (%zero (const i64 0))
+  (%one (const i64 1))
+  (%sb (prim str_as_bytes %s))
+  (%pb (prim str_as_bytes %p))
+  (%lp (prim bytes_len %pb))
+  (%fb0 (prim eq %zero %one))
+  ((%ret_i %ret_j %ret_fb %ret_lp %ret_sb %ret_pb)
+    (theta ((%i i64 %zero) (%j i64 %zero) (%fb bool %fb0)
+            (%lp i64 %lp) (%sb bytes %sb) (%pb bytes %pb))
+      (%zero_t (const i64 0))
+      (%one_t (const i64 1))
+      (%true_t (const bool true))
+      ((%s_ok %v_s) (prim bytes_at %sb %i))
+      ((%p_ok %v_p) (prim bytes_at %pb %j))
+      (%veq (prim eq %v_s %v_p))
+      (%mb1 (prim and %p_ok %veq))
+      (%mb (prim and %s_ok %mb1))
+      (%completed (prim eq %j %lp))
+      ((%ni %nj %nfb)
+        (if %completed
+          (then (results %i %zero_t %true_t))
+          (else
+            ((%ni2 %nj2)
+              (if %mb
+                (then (%i_mb1 (prim add %i %one_t)) (%j_mb1 (prim add %j %one_t)) (results %i_mb1 %j_mb1))
+                (else
+                  (%i_p1 (prim add %i %one_t))
+                  (%mi_sub (prim sub %i_p1 %j)) (results %mi_sub %zero_t))))
+            (results %ni2 %nj2 %fb))))
+      (%nfb_not (prim not %nfb))
+      (%cont (prim and %nfb_not %s_ok))
+      (results %cont %ni %nj %nfb %lp %sb %pb)))
+  ((%res)
+    (if %ret_fb
+      (then (%r (prim sub %ret_i %ret_lp)) (results %r))
+      (else (%r (prim sub %zero %one)) (results %r))))
+  (results %res))

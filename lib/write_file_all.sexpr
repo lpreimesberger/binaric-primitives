@@ -1,0 +1,65 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; write_file_all: create/truncate path under (cap fs_root), write all bytes in a
+; partial-write-aware theta loop, sync is left to the host/os, then close the
+; file cap.
+; Returns (cap fs_root) + result sum:
+;   tag 0 = ()                      success
+;   tag 1 = (errno)                 open/write error
+;   tag 2 = ((cap file) i64)        fs_close failed; the still-live file cap is
+;                                   returned so the caller can retry/destroy it.
+; Pure effect: fs. Path is UTF-8 str; content is bytes.
+(program [fs] ((%root (cap fs_root)) (%path str) (%data bytes)) -> ((cap fs_root) (sum () (i64) ((cap file) i64)))
+  (%zero (const i64 0))
+  (%flags (const i64 14))
+  (%empty (const bytes #x""))
+  (%pb (prim str_as_bytes %path))
+  (%dlen (prim bytes_len %data))
+  ((%r2 %opened) (bedrock fs_open %root %pb %flags))
+  ((%r_final %result)
+    (match %opened
+      (arm 0 (%file)
+        ((%file_f %off_f %err_f)
+          (theta ((%file (cap file) %file) (%off i64 %zero) (%err i64 %zero))
+            (%zero_t (const i64 0))
+            (%five_t (const i64 5))
+            (%rem (prim sub %dlen %off))
+            (%need (prim lt %zero_t %rem))
+            ((%sl_ok %chunk) (prim bytes_slice %data %off %rem))
+            ((%file2 %ok %val) (bedrock fs_write %file %chunk))
+            (%ok_n (prim not %ok))
+            (%ok_pos (prim lt %zero_t %val))
+            (%ok_pos_n (prim not %ok_pos))
+            (%both (prim and %need %ok))
+            (%good (prim and %both %ok_pos))
+            (%bad_ok_zero (prim and %both %ok_pos_n))
+            (%bad (prim and %need %ok_n))
+            (%advance (prim add %off %val))
+            (%off_next (if %good (then (results %advance)) (else (results %off))))
+            (%err_after_bad (if %bad (then (results %val)) (else (results %err))))
+            (%err_next
+              (if %bad_ok_zero
+                (then (results %five_t))
+                (else (results %err_after_bad))))
+            (%cont_lt (prim lt %off_next %dlen))
+            (%err_zero (prim eq %err_next %zero_t))
+            (%cont (prim and %cont_lt %err_zero))
+            (results %cont %file2 %off_next %err_next)))
+        (%closed (bedrock fs_close %file_f))
+        ((%r_arm %sum_arm)
+          (match %closed
+            (arm 0 ()
+              (%err_zero (prim eq %err_f %zero))
+              (%sum_done
+                (if %err_zero
+                  (then (%ok_s (inject (sum () (i64) ((cap file) i64)) 0)) (results %ok_s))
+                  (else (%e_s (inject (sum () (i64) ((cap file) i64)) 1 %err_f)) (results %e_s))))
+              (results %r2 %sum_done))
+            (arm 1 (%file2 %cerr)
+              (%leak (inject (sum () (i64) ((cap file) i64)) 2 %file2 %cerr))
+              (results %r2 %leak))))
+        (results %r_arm %sum_arm))
+      (arm 1 (%err)
+        (%e_s (inject (sum () (i64) ((cap file) i64)) 1 %err))
+        (results %r2 %e_s))))
+  (results %r_final %result))

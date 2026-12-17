@@ -1,0 +1,11 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; equal_fold_ascii: ASCII case-insensitive string equality. Composes @to_lower_ascii
+; and @str_eq: lowercasing only touches A-Z, so non-ASCII bytes compare as-is —
+; same semantics as Rust's str::eq_ignore_ascii_case.
+; Pure: str str -> bool.
+(program [] ((%s str) (%t str)) -> (bool)
+  (%a (call @to_lower_ascii %s))
+  (%b (call @to_lower_ascii %t))
+  (%res (prim str_eq %a %b))
+  (results %res))

@@ -1,0 +1,11 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; json_obj: wrap comma-joined members (from json_kv_str / json_kv_i64) in braces.
+; Empty members string yields "{}".
+; Pure: str -> str.
+(program [] ((%members str)) -> (str)
+  (%open (const str "{"))
+  (%close (const str "}"))
+  (%a (prim str_concat %open %members))
+  (%out (prim str_concat %a %close))
+  (results %out))

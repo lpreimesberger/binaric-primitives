@@ -1,0 +1,24 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; repeat: Rust str::repeat — n copies of s concatenated. n <= 0 -> "" (Rust panics on
+; negative count; we clamp instead of trapping). Theta appends one copy per iteration;
+; cont = lt next n runs the loop exactly n times. O(n * len_s) — fine for test sizes.
+; Pure: str i64 -> str.
+(program [] ((%s str) (%n i64)) -> (str)
+  (%zero (const i64 0))
+  (%empty (const str ""))
+  (%n_neg (prim lt %zero %n))
+  (%n_nonpos (prim not %n_neg))
+  ((%res)
+    (if %n_nonpos
+      (then (results %empty))
+      (else
+        ((%acc %i2 %s2 %n2)
+          (theta ((%acc str %empty) (%i i64 %zero) (%s str %s) (%n i64 %n))
+            (%one_t (const i64 1))
+            (%acc2 (prim str_concat %acc %s))
+            (%next (prim add %i %one_t))
+            (%cont (prim lt %next %n))
+            (results %cont %acc2 %next %s %n)))
+        (results %acc))))
+  (results %res))

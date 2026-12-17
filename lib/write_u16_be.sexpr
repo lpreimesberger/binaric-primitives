@@ -1,0 +1,14 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; write_u16_be: low 16 bits of v as 2 big-endian bytes.
+; Pure: i64 -> bytes.
+(program [] ((%v i64)) -> (bytes)
+  (%mask (const i64 255))
+  (%s8 (const i64 8))
+  (%hi (prim shr_u %v %s8))
+  (%b_hi (prim bitand %hi %mask))
+  (%b_lo (prim bitand %v %mask))
+  (%x0 (prim bytes_of_u8 %b_hi))
+  (%x1 (prim bytes_of_u8 %b_lo))
+  (%out (prim bytes_concat %x0 %x1))
+  (results %out))

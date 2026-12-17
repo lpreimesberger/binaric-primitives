@@ -1,0 +1,11 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; strip_suffix: Rust str::strip_suffix — Option<&str> encoded as (str bool).
+; Hit: (remainder, true). Miss: (s, false) — the original string is preserved
+; on a miss, mirroring @cut's miss convention. Composes @trim_suffix (the
+; remainder) with @has_suffix (the found flag).
+; Pure: str str -> (str bool).
+(program [] ((%s str) (%p str)) -> (str bool)
+  (%rem (call @trim_suffix %s %p))
+  (%found (call @has_suffix %s %p))
+  (results %rem %found))

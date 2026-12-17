@@ -1,0 +1,19 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; hmac_sign_hex: HMAC-SHA-256 sign msg with (cap key:hmac_sha256), returning the
+; 64-char lowercase hex tag.
+; Returns (cap key:hmac_sha256) + (sum (str) (i64)):
+;   tag 0 = (hex tag); tag 1 = (errno).
+; Effect: crypto.
+(program [crypto] ((%key (cap key:hmac_sha256)) (%msg bytes)) -> ((cap key:hmac_sha256) (sum (str) (i64)))
+  ((%key2 %ok %tag %err) (bedrock hmac_sha256_sign %key %msg))
+  ((%res)
+    (if %ok
+      (then
+        (%hex (call @bytes_to_hex %tag))
+        (%s_ok (inject (sum (str) (i64)) 0 %hex))
+        (results %s_ok))
+      (else
+        (%s_err (inject (sum (str) (i64)) 1 %err))
+        (results %s_err))))
+  (results %key2 %res))

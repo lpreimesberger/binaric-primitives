@@ -1,0 +1,29 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; trim_end: drop trailing ASCII whitespace from a string (Rust str::trim_end, byte-level).
+; Same 33-byte whitespace lookup table as trim_start. Scans down from len: j starts at
+; the length, checks byte j-1, decrements while it is whitespace. Out-of-range reads
+; (j-1 = -1, or j > len) report not-ws, which ends the loop.
+; Pure: str -> str.
+(program [] ((%s str)) -> (str)
+  (%b (prim str_as_bytes %s))
+  (%zero (const i64 0))
+  (%len (prim bytes_len %b))
+  (%one (const i64 1))
+  ((%ret %sb_out)
+    (theta ((%j i64 %len) (%sb bytes %b))
+      (%one_t (const i64 1))
+      (%tbl (const bytes #x"000000000000000000010101010101000000000000000000000000000000000001"))
+      (%jm1 (prim sub %j %one_t))
+      ((%s_ok %v) (prim bytes_at %sb %jm1))
+      ((%t_ok %t) (prim bytes_at %tbl %v))
+      (%t_is (prim eq %t %one_t))
+      (%t_ws (prim and %t_ok %t_is))
+      (%is_ws (prim and %s_ok %t_ws))
+      (%next (prim sub %j %one_t))
+      (results %is_ws %next %sb)))
+  ; theta returns the next-state of the final iteration: ret = R - 1, so R = ret + 1.
+  (%R (prim add %ret %one))
+  ((%sl_ok %out) (prim bytes_slice %b %zero %R))
+  ((%str_ok %out_str) (prim str_from_bytes %out))
+  (results %out_str))

@@ -1,0 +1,8 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; find: Rust str::find — byte index of the first occurrence, -1 on miss
+; (the -1 convention fixed for @index). Delegates to @index.
+; Pure: str str -> i64.
+(program [] ((%s str) (%p str)) -> (i64)
+  (%r (call @index %s %p))
+  (results %r))

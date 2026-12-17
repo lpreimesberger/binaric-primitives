@@ -1,0 +1,30 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; cut: Rust str::split_once — split s at the FIRST occurrence of p into
+; (before, after, found). On miss returns (s, "", false). Empty needle -> ("", s, true)
+; (matches Python's str.partition). Composes @index for the first-occurrence position.
+; Pure: str str -> (str str bool).
+(program [] ((%s str) (%p str)) -> (str str bool)
+  (%zero (const i64 0))
+  (%sb (prim str_as_bytes %s))
+  (%pb (prim str_as_bytes %p))
+  (%len_s (prim bytes_len %sb))
+  (%len_p (prim bytes_len %pb))
+  (%idx (call @index %s %p))
+  (%idx_neg (prim lt %idx %zero))
+  (%found (prim not %idx_neg))
+  ((%head_out %tail_out)
+    (if %found
+      (then
+        ((%o1 %head_b) (prim bytes_slice %sb %zero %idx))
+        (%tail_start (prim add %idx %len_p))
+        (%tail_len1 (prim sub %len_s %idx))
+        (%tail_count (prim sub %tail_len1 %len_p))
+        ((%o2 %tail_b) (prim bytes_slice %sb %tail_start %tail_count))
+        ((%k1 %head) (prim str_from_bytes %head_b))
+        ((%k2 %tail) (prim str_from_bytes %tail_b))
+        (results %head %tail))
+      (else
+        (%empty (const str ""))
+        (results %s %empty))))
+  (results %head_out %tail_out %found))

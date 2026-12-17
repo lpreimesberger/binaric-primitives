@@ -1,0 +1,8 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; to_ascii_upper: Rust str::to_ascii_uppercase — ASCII-only case folding;
+; non-ASCII bytes pass through. Delegates to @to_upper_ascii.
+; Pure: str -> str.
+(program [] ((%s str)) -> (str)
+  (%r (call @to_upper_ascii %s))
+  (results %r))

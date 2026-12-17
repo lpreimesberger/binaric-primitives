@@ -1,0 +1,9 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; trim: drop leading and trailing ASCII whitespace (Rust str::trim, byte-level).
+; Composes the library primitives: @trim_start then @trim_end.
+; Pure: str -> str.
+(program [] ((%s str)) -> (str)
+  (%a (call @trim_start %s))
+  (%b (call @trim_end %a))
+  (results %b))

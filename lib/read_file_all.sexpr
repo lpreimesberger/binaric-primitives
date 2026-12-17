@@ -1,0 +1,60 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; read_file_all: open path under (cap fs_root), read to EOF in 4096-byte chunks,
+; and close the file cap.
+; Returns (cap fs_root) + result sum:
+;   tag 0 = (bytes)                 full file contents
+;   tag 1 = (errno)                 open/read/close error
+;   tag 2 = ((cap file) i64)        fs_close failed; the still-live file cap is
+;                                   returned so the caller can retry/destroy it
+;                                   (linearity cannot drop a failed-close cap).
+; Pure effect: fs. Path is UTF-8 str; file content is bytes.
+(program [fs] ((%root (cap fs_root)) (%path str)) -> ((cap fs_root) (sum (bytes) (i64) ((cap file) i64)))
+  (%zero (const i64 0))
+  (%flags (const i64 1))
+  (%chunk_size (const i64 4096))
+  (%empty (const bytes #x""))
+  (%pb (prim str_as_bytes %path))
+  ((%r2 %opened) (bedrock fs_open %root %pb %flags))
+  ((%r_final %result)
+    (match %opened
+      (arm 0 (%file)
+        ((%file_f %acc_f %err_f)
+          (theta ((%file (cap file) %file) (%acc bytes %empty) (%err i64 %zero))
+            (%zero_t (const i64 0))
+            (%chunk_t (const i64 4096))
+            ((%file2 %ok %chunk %rerr) (bedrock fs_read %file %chunk_t))
+            (%clen (prim bytes_len %chunk))
+            (%clen_zero (prim eq %clen %zero_t))
+            (%ok_n (prim not %ok))
+            (%stop (prim or %ok_n %clen_zero))
+            (%cont_b (prim not %stop))
+            (%nonempty (prim not %clen_zero))
+            (%append (prim and %ok %nonempty))
+            (%acc_next
+              (if %append
+                (then (%c (prim bytes_concat %acc %chunk)) (results %c))
+                (else (results %acc))))
+            (%err_next
+              (if %ok
+                (then (results %err))
+                (else (results %rerr))))
+            (results %cont_b %file2 %acc_next %err_next)))
+        (%closed (bedrock fs_close %file_f))
+        ((%r_arm %sum_arm)
+          (match %closed
+            (arm 0 ()
+              (%err_zero (prim eq %err_f %zero))
+              (%sum_done
+                (if %err_zero
+                  (then (%ok_s (inject (sum (bytes) (i64) ((cap file) i64)) 0 %acc_f)) (results %ok_s))
+                  (else (%e_s (inject (sum (bytes) (i64) ((cap file) i64)) 1 %err_f)) (results %e_s))))
+              (results %r2 %sum_done))
+            (arm 1 (%file2 %cerr)
+              (%leak (inject (sum (bytes) (i64) ((cap file) i64)) 2 %file2 %cerr))
+              (results %r2 %leak))))
+        (results %r_arm %sum_arm))
+      (arm 1 (%err)
+        (%e_s (inject (sum (bytes) (i64) ((cap file) i64)) 1 %err))
+        (results %r2 %e_s))))
+  (results %r_final %result))

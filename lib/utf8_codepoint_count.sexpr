@@ -1,0 +1,27 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; utf8_codepoint_count: number of Unicode scalar values in a UTF-8 string.
+; Counts bytes that are not continuation bytes ((b & 0xC0) != 0x80).
+; Pure: str -> i64.
+(program [] ((%s str)) -> (i64)
+  (%zero (const i64 0))
+  (%one (const i64 1))
+  (%b (prim str_as_bytes %s))
+  (%len (prim bytes_len %b))
+  ((%i_f %cnt_f %b_f %len_f)
+    (theta ((%i i64 %zero) (%cnt i64 %zero) (%b bytes %b) (%len i64 %len))
+      (%k0 (const i64 0))
+      (%k1 (const i64 1))
+      (%k80 (const i64 128))
+      (%kc0 (const i64 192))
+      ((%ok %by) (prim bytes_at %b %i))
+      (%masked (prim bitand %by %kc0))
+      (%is_cont (prim eq %masked %k80))
+      (%not_cont (prim not %is_cont))
+      (%count_this (prim and %ok %not_cont))
+      (%inc (if %count_this (then (results %k1)) (else (results %k0))))
+      (%cnt_next (prim add %cnt %inc))
+      (%next (prim add %i %k1))
+      (%cont (prim lt %next %len))
+      (results %cont %next %cnt_next %b %len)))
+  (results %cnt_f))

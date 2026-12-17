@@ -1,0 +1,9 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; split_once: Rust str::split_once — Option<(before, after)> as (str str bool).
+; Delegates to @cut (identical semantics). Miss -> (s, "", false);
+; empty needle -> ("", s, true).
+; Pure: str str -> (str str bool).
+(program [] ((%s str) (%p str)) -> (str str bool)
+  ((%b %a %f) (call @cut %s %p))
+  (results %b %a %f))

@@ -1,0 +1,10 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; min_i64: minimum of two i64s. Pure: i64 i64 -> i64.
+(program [] ((%a i64) (%b i64)) -> (i64)
+  (%a_lt_b (prim lt %a %b))
+  ((%r)
+    (if %a_lt_b
+      (then (results %a))
+      (else (results %b))))
+  (results %r))

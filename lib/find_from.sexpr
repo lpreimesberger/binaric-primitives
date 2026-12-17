@@ -1,0 +1,35 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; find_from: like @index but the search begins at byte offset %start, clamped
+; into [0, len_s]. Rust's str::find takes no offset; this follows the Python
+; str.find(sub, start) shape: empty needle -> clamped start ("abc".find("", 10)
+; == 3), miss -> -1. Composes @index over the clamped tail s[start..].
+; Pure: str str i64 -> i64.
+(program [] ((%s str) (%p str) (%start i64)) -> (i64)
+  (%zero (const i64 0))
+  (%one (const i64 1))
+  (%neg_one (prim sub %zero %one))
+  (%sb (prim str_as_bytes %s))
+  (%len_s (prim bytes_len %sb))
+  (%start_neg (prim lt %start %zero))
+  ((%start_lo)
+    (if %start_neg
+      (then (results %zero))
+      (else (results %start))))
+  (%start_gt (prim lt %len_s %start_lo))
+  ((%start_c)
+    (if %start_gt
+      (then (results %len_s))
+      (else (results %start_lo))))
+  (%count (prim sub %len_s %start_c))
+  ((%sl_ok %sub_b) (prim bytes_slice %sb %start_c %count))
+  ((%sf_ok %sub_str) (prim str_from_bytes %sub_b))
+  (%q (call @index %sub_str %p))
+  (%q_neg (prim lt %q %zero))
+  ((%res)
+    (if %q_neg
+      (then (results %neg_one))
+      (else
+        (%r (prim add %start_c %q))
+        (results %r))))
+  (results %res))

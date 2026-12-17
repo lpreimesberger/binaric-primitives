@@ -1,0 +1,45 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; count: number of non-overlapping occurrences of needle in haystack.
+; Rust str::matches().count() / Python str.count semantics: after a match, scanning
+; resumes after it ("aaa"/"aa" -> 1, "aaabaa"/"aa" -> 2). Empty needle ->
+; len(haystack) + 1 (Rust matches behavior: "abc".matches("").count() == 4); the
+; theta machine would spin forever on an empty needle (advance 0), so that case is
+; guarded by an if. Same scan machine as @index without the early exit.
+; Pure: str str -> i64.
+(program [] ((%s str) (%p str)) -> (i64)
+  (%zero (const i64 0))
+  (%one (const i64 1))
+  (%sb (prim str_as_bytes %s))
+  (%pb (prim str_as_bytes %p))
+  (%len_s (prim bytes_len %sb))
+  (%len_p (prim bytes_len %pb))
+  (%p_empty (prim eq %len_p %zero))
+  ((%res)
+    (if %p_empty
+      (then (%cnt_e (prim add %len_s %one)) (results %cnt_e))
+      (else
+        ((%i_f %j_f %n_f %lp_f %sb_f %pb_f)
+          (theta ((%i i64 %zero) (%j i64 %zero) (%n i64 %zero)
+                  (%lp i64 %len_p) (%sb bytes %sb) (%pb bytes %pb))
+            (%zero_t (const i64 0))
+            (%one_t (const i64 1))
+            ((%s_ok %v_s) (prim bytes_at %sb %i))
+            ((%p_ok %v_p) (prim bytes_at %pb %j))
+            (%veq (prim eq %v_s %v_p))
+            (%mb1 (prim and %p_ok %veq)) (%mb (prim and %s_ok %mb1))
+            (%completed (prim eq %j %lp))
+            ((%ni %nj %nn)
+              (if %completed
+                (then (%n1 (prim add %n %one_t)) (results %i %zero_t %n1))
+                (else
+                  ((%ni2 %nj2)
+                    (if %mb
+                      (then (%i_mb1 (prim add %i %one_t)) (%j_mb1 (prim add %j %one_t)) (results %i_mb1 %j_mb1))
+                      (else
+                        (%i_p1 (prim add %i %one_t))
+                        (%mi_sub (prim sub %i_p1 %j)) (results %mi_sub %zero_t))))
+                  (results %ni2 %nj2 %n))))
+            (results %s_ok %ni %nj %nn %lp %sb %pb)))
+        (results %n_f))))
+  (results %res))

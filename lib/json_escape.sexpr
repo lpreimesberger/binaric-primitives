@@ -1,0 +1,132 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; json_escape: escape the content of a JSON string (no surrounding quotes).
+; Escapes `"` -> `\"`, `\` -> `\\`, controls 8/9/10/12/13 -> \b \t \n \f \r,
+; and all other bytes < 0x20 as \u00XX (lowercase hex). Non-ASCII UTF-8 bytes
+; pass through unchanged. Two theta passes: first computes output length, then
+; fills a buf of that exact size.
+; Pure: str -> str.
+(program [] ((%s str)) -> (str)
+  (%zero (const i64 0))
+  (%one (const i64 1))
+  (%two (const i64 2))
+  (%four (const i64 4))
+  (%five (const i64 5))
+  (%six (const i64 6))
+  (%c8 (const i64 8))
+  (%c9 (const i64 9))
+  (%c10 (const i64 10))
+  (%c12 (const i64 12))
+  (%c13 (const i64 13))
+  (%k32 (const i64 32))
+  (%k34 (const i64 34))
+  (%k92 (const i64 92))
+  (%b (prim str_as_bytes %s))
+  (%len (prim bytes_len %b))
+  (%tbl (const bytes #x"000000000000000062746e006672000000000000000000000000000000000000"))
+  ; pass 1: compute extra bytes needed
+  ((%i_f %extra_f %b_f %len_f)
+    (theta ((%i i64 %zero) (%extra i64 %zero) (%b bytes %b) (%len i64 %len))
+      (%k0 (const i64 0))
+      (%k1 (const i64 1))
+      (%k5 (const i64 5))
+      (%k32t (const i64 32))
+      (%k34t (const i64 34))
+      (%k92t (const i64 92))
+      (%tbl_t (const bytes #x"000000000000000062746e006672000000000000000000000000000000000000"))
+      ((%a_ok %c) (prim bytes_at %b %i))
+      (%is_ctrl (prim lt %c %k32t))
+      (%is_q (prim eq %c %k34t))
+      (%is_bs (prim eq %c %k92t))
+      (%is_qb (prim or %is_q %is_bs))
+      ((%t_ok %tv) (prim bytes_at %tbl_t %c))
+      (%tv_zero (prim eq %tv %k0))
+      (%is_named (prim not %tv_zero))
+      (%ctrl_inc
+        (if %is_named
+          (then (results %k1))
+          (else (results %k5))))
+      (%nonctrl_inc
+        (if %is_qb
+          (then (results %k1))
+          (else (results %k0))))
+      (%inc
+        (if %is_ctrl
+          (then (results %ctrl_inc))
+          (else (results %nonctrl_inc))))
+      (%extra_next (prim add %extra %inc))
+      (%next (prim add %i %k1))
+      (%cont (prim lt %next %len))
+      (results %cont %next %extra_next %b %len)))
+  (%cap (prim add %len_f %extra_f))
+  ((%bok %buf) (prim buf_new %cap %zero))
+  ; pass 2: write escaped output
+  ((%i2_f %w_f %buf_f %b2_f %len2_f)
+    (theta ((%i i64 %zero) (%w i64 %zero) (%buf buf %buf) (%b bytes %b) (%len i64 %len))
+      (%k0 (const i64 0))
+      (%k1 (const i64 1))
+      (%k2 (const i64 2))
+      (%k4 (const i64 4))
+      (%k5 (const i64 5))
+      (%k6 (const i64 6))
+      (%k15 (const i64 15))
+      (%k32t (const i64 32))
+      (%k34t (const i64 34))
+      (%k92t (const i64 92))
+      (%k92b (const i64 92))
+      (%prefix (const bytes #x"5c753030"))
+      (%hex (const bytes #x"30313233343536373839616263646566"))
+      (%tbl_t (const bytes #x"000000000000000062746e006672000000000000000000000000000000000000"))
+      ((%a_ok %c) (prim bytes_at %b %i))
+      (%is_ctrl (prim lt %c %k32t))
+      (%is_q (prim eq %c %k34t))
+      (%is_bs (prim eq %c %k92t))
+      (%is_qb (prim or %is_q %is_bs))
+      ((%t_ok %tv) (prim bytes_at %tbl_t %c))
+      (%tv_zero (prim eq %tv %k0))
+      (%is_named (prim not %tv_zero))
+      ((%buf_next %w_next)
+        (if %is_ctrl
+          (then
+            ((%bn %wn)
+              (if %is_named
+                (then
+                  ((%buf1 %ok1) (prim buf_set %buf %w %k92b))
+                  (%w1 (prim add %w %k1))
+                  ((%buf2 %ok2) (prim buf_set %buf1 %w1 %tv))
+                  (%w2 (prim add %w %k2))
+                  (results %buf2 %w2))
+                (else
+                  ((%buf1 %ok1) (prim buf_write %buf %w %prefix))
+                  (%w4 (prim add %w %k4))
+                  (%sh (prim shr_u %c %k4))
+                  (%hi (prim bitand %sh %k15))
+                  (%lo (prim bitand %c %k15))
+                  ((%h_ok %hch) (prim bytes_at %hex %hi))
+                  ((%l_ok %lch) (prim bytes_at %hex %lo))
+                  ((%buf2 %ok2) (prim buf_set %buf1 %w4 %hch))
+                  (%w5 (prim add %w %k5))
+                  ((%buf3 %ok3) (prim buf_set %buf2 %w5 %lch))
+                  (%w6 (prim add %w %k6))
+                  (results %buf3 %w6))))
+            (results %bn %wn))
+          (else
+            ((%bn %wn)
+              (if %is_qb
+                (then
+                  ((%buf1 %ok1) (prim buf_set %buf %w %k92b))
+                  (%w1 (prim add %w %k1))
+                  ((%buf2 %ok2) (prim buf_set %buf1 %w1 %c))
+                  (%w2 (prim add %w %k2))
+                  (results %buf2 %w2))
+                (else
+                  ((%buf1 %ok1) (prim buf_set %buf %w %c))
+                  (%w1 (prim add %w %k1))
+                  (results %buf1 %w1))))
+            (results %bn %wn))))
+      (%next (prim add %i %k1))
+      (%cont (prim lt %next %len))
+      (results %cont %next %w_next %buf_next %b %len)))
+  (%frozen (prim buf_freeze %buf_f))
+  ((%ok %out) (prim str_from_bytes %frozen))
+  (results %out))

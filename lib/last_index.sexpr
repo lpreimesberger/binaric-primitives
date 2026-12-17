@@ -1,0 +1,42 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; last_index: byte index of the last occurrence of needle in haystack; -1 on miss.
+; Rust str::rfind semantics. Overlaps count (haystack "aaa", needle "aa" -> 1): after a
+; completed match the scan resumes at q + 1, so "aaa"/"aa" reports 1. Empty needle ->
+; len(haystack) (Rust: "abc".rfind("") == Some(3)); the empty-needle case falls out of
+; the machine: completed fires every iteration and last tracks i. Empty haystack with a
+; non-empty needle -> -1. Same scan machine as @index without the early exit.
+; Pure: str str -> i64.
+(program [] ((%s str) (%p str)) -> (i64)
+  (%zero (const i64 0))
+  (%one (const i64 1))
+  (%sb (prim str_as_bytes %s))
+  (%pb (prim str_as_bytes %p))
+  (%lp (prim bytes_len %pb))
+  (%neg_one (prim sub %zero %one))
+  ((%ret_i %ret_j %ret_last %ret_lp %ret_sb %ret_pb)
+    (theta ((%i i64 %zero) (%j i64 %zero) (%last i64 %neg_one)
+            (%lp i64 %lp) (%sb bytes %sb) (%pb bytes %pb))
+      (%zero_t (const i64 0))
+      (%one_t (const i64 1))
+      ((%s_ok %v_s) (prim bytes_at %sb %i))
+      ((%p_ok %v_p) (prim bytes_at %pb %j))
+      (%veq (prim eq %v_s %v_p))
+      (%mb1 (prim and %p_ok %veq)) (%mb (prim and %s_ok %mb1))
+      (%completed (prim eq %j %lp))
+      ((%ni %nj %nlast)
+        (if %completed
+          (then
+            (%q (prim sub %i %lp))        ; completed match started at q = i - lp
+            (%q1 (prim add %q %one_t))    ; resume at q + 1 (overlaps allowed)
+            (results %q1 %zero_t %q))
+          (else
+            ((%ni2 %nj2)
+              (if %mb
+                (then (%i_mb1 (prim add %i %one_t)) (%j_mb1 (prim add %j %one_t)) (results %i_mb1 %j_mb1))
+                (else
+                  (%i_p1 (prim add %i %one_t))
+                  (%mi_sub (prim sub %i_p1 %j)) (results %mi_sub %zero_t))))
+            (results %ni2 %nj2 %last))))
+      (results %s_ok %ni %nj %nlast %lp %sb %pb)))
+  (results %ret_last))

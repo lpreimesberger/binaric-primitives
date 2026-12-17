@@ -1,0 +1,13 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; abs_i64: |x| with wrapping semantics — abs(MIN) = MIN (0 - MIN wraps to MIN;
+; Rust i64::wrapping_abs). Rust's .abs() panics on MIN in debug builds; this
+; never traps (prim sub wraps — verified). Pure: i64 -> i64.
+(program [] ((%x i64)) -> (i64)
+  (%zero (const i64 0))
+  (%x_neg (prim lt %x %zero))
+  ((%r)
+    (if %x_neg
+      (then (%a (prim sub %zero %x)) (results %a))
+      (else (results %x))))
+  (results %r))

@@ -1,0 +1,21 @@
+; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
+; SPDX-License-Identifier: MIT
+; trim_prefix: Rust str::strip_prefix — drop p from the front of s if s starts with p,
+; else s unchanged. Composes @has_prefix for the test; the drop is a bytes_slice of
+; (len_p, len_s - len_p), which is well-formed exactly when the prefix test holds.
+; Pure: str str -> str.
+(program [] ((%s str) (%p str)) -> (str)
+  (%sb (prim str_as_bytes %s))
+  (%pb (prim str_as_bytes %p))
+  (%len_s (prim bytes_len %sb))
+  (%len_p (prim bytes_len %pb))
+  (%hp (call @has_prefix %s %p))
+  ((%res)
+    (if %hp
+      (then
+        (%count (prim sub %len_s %len_p))
+        ((%sl_ok %tail_b) (prim bytes_slice %sb %len_p %count))
+        ((%ok %tail) (prim str_from_bytes %tail_b))
+        (results %tail))
+      (else (results %s))))
+  (results %res))
