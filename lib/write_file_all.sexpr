@@ -7,7 +7,7 @@
 ;   tag 0 = ()                      success
 ;   tag 1 = (errno)                 open, write, or close error. A write error
 ;                                   wins; otherwise the close errno is reported.
-; Pure effect: fs. Path is UTF-8 str; content is bytes.
+; Effect: fs. Path is UTF-8 str; content is bytes.
 (program [fs] ((%root (cap fs_root)) (%path str) (%data bytes)) -> ((cap fs_root) (sum () (i64)))
   (%zero (const i64 0))
   (%flags (const i64 14))

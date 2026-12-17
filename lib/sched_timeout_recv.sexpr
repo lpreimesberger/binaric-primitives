@@ -1,62 +1,46 @@
 ; SPDX-FileCopyrightText: 2026 Creative Artistic Technology Camp
 ; SPDX-License-Identifier: MIT
 ; sched_timeout_recv: create a typed channel T=(sum () ()), schedule arm 0 to be
-; sent after delay_ms using chan_send_after_t, receive one event, and close rx.
-; Returns (cap mono) (cap sched), the two linear hand-off/close sums (tag 0 empty
-; on success; failures return the live channel cap for the caller to retry), and
-; (recv_ok, got_timeout_arm0, recv_errno).
+; sent after delay_ms using chan_send_after_t, receive one event, and close rx
+; with the total close rx_close_t/2 (no cap comes back).
+; Returns:
+;   (cap mono) (cap sched)              threaded caps
+;   hsum                                hand-off result of the send-after:
+;                                       tag 0 = empty (tx consumed, timer armed);
+;                                       tag 1 = (cap tx, errno), tx handed back
+;   recv_ok, got_timeout_arm0, recv_errno
+;                                       recv result: got is true when arm 0 arrived
+;   close_ok, close_errno               rx close result (bool ok, i64 err)
 ; Effects: clock sched.
 (program [clock sched] ((%mono (cap mono)) (%sched (cap sched)) (%delay i64))
   -> ((cap mono) (cap sched)
       (sum () ((cap (tx_t (sum () ()))) i64))
-      (sum () ((cap (rx_t (sum () ()))) i64))
-      bool bool i64)
+      bool bool i64 bool i64)
   (%false (const bool false))
   (%true (const bool true))
   (%zero (const i64 0))
   ((%sched2 %ch) (typed chan_new_t (sum () ()) %sched))
-  ((%m_f %s_f %hsum_f %rsum_f %rok_f %got_f %rerr_f)
+  ((%mono_o %sched_o %hsum_o %rok_o %got_o %rerr_o %cok_o %cerr_o)
     (match %ch
       (arm 0 (%tx %rx)
         ((%mono2 %sa) (typed chan_send_after_t (sum () ()) 0 %mono %delay %tx))
-        ((%m_a %s_a %hs_a %rs_a %rok_a %got_a %rerr_a)
+        ((%mono3 %sched3 %hs %rok %got %rerr %cok %cerr)
           (match %sa
             (arm 0 ()
-              ((%rx2 %rok %rval %rerr) (typed chan_recv_t (sum () ()) %rx))
-              (%got
+              ((%rx2 %rok0 %rval %rerr0) (typed chan_recv_t (sum () ()) %rx))
+              (%got0
                 (match %rval
-                  (arm 0 ()
-                    (results %true))
-                  (arm 1 ()
-                    (results %false))))
-              (%closed (typed rx_close_t (sum () ()) %rx2))
-              ((%m_b %s_b %hs_b %rs_b %rok_b %got_b %rerr_b)
-                (match %closed
-                  (arm 0 ()
-                    (%hs0 (inject (sum () ((cap (tx_t (sum () ()))) i64)) 0))
-                    (%rs0 (inject (sum () ((cap (rx_t (sum () ()))) i64)) 0))
-                    (results %mono2 %sched2 %hs0 %rs0 %rok %got %rerr))
-                  (arm 1 (%rx3 %cerr)
-                    (%hs0 (inject (sum () ((cap (tx_t (sum () ()))) i64)) 0))
-                    (%rs1 (inject (sum () ((cap (rx_t (sum () ()))) i64)) 1 %rx3 %cerr))
-                    (results %mono2 %sched2 %hs0 %rs1 %rok %got %rerr))))
-              (results %m_b %s_b %hs_b %rs_b %rok_b %got_b %rerr_b))
+                  (arm 0 () (results %true))
+                  (arm 1 () (results %false))))
+              ((%cok0 %cerr0) (typed rx_close_t/2 (sum () ()) %rx2))
+              (%hs0 (inject (sum () ((cap (tx_t (sum () ()))) i64)) 0))
+              (results %mono2 %sched2 %hs0 %rok0 %got0 %rerr0 %cok0 %cerr0))
             (arm 1 (%tx2 %serr)
-              (%closed (typed rx_close_t (sum () ()) %rx))
-              ((%m_b %s_b %hs_b %rs_b %rok_b %got_b %rerr_b)
-                (match %closed
-                  (arm 0 ()
-                    (%hs1 (inject (sum () ((cap (tx_t (sum () ()))) i64)) 1 %tx2 %serr))
-                    (%rs0 (inject (sum () ((cap (rx_t (sum () ()))) i64)) 0))
-                    (results %mono2 %sched2 %hs1 %rs0 %false %false %serr))
-                  (arm 1 (%rx2 %cerr)
-                    (%hs1 (inject (sum () ((cap (tx_t (sum () ()))) i64)) 1 %tx2 %serr))
-                    (%rs1 (inject (sum () ((cap (rx_t (sum () ()))) i64)) 1 %rx2 %cerr))
-                    (results %mono2 %sched2 %hs1 %rs1 %false %false %serr))))
-              (results %m_b %s_b %hs_b %rs_b %rok_b %got_b %rerr_b))))
-        (results %m_a %s_a %hs_a %rs_a %rok_a %got_a %rerr_a))
+              ((%cok1 %cerr1) (typed rx_close_t/2 (sum () ()) %rx))
+              (%hs1 (inject (sum () ((cap (tx_t (sum () ()))) i64)) 1 %tx2 %serr))
+              (results %mono2 %sched2 %hs1 %false %false %serr %cok1 %cerr1))))
+        (results %mono3 %sched3 %hs %rok %got %rerr %cok %cerr))
       (arm 1 (%cerr)
-        (%hs0 (inject (sum () ((cap (tx_t (sum () ()))) i64)) 0))
-        (%rs0 (inject (sum () ((cap (rx_t (sum () ()))) i64)) 0))
-        (results %mono %sched2 %hs0 %rs0 %false %false %cerr))))
-  (results %m_f %s_f %hsum_f %rsum_f %rok_f %got_f %rerr_f))
+        (%hs_e (inject (sum () ((cap (tx_t (sum () ()))) i64)) 0))
+        (results %mono %sched2 %hs_e %false %false %cerr %true %zero))))
+  (results %mono_o %sched_o %hsum_o %rok_o %got_o %rerr_o %cok_o %cerr_o))
